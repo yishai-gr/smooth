@@ -6,8 +6,8 @@ use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, PostMessageW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, LWA_ALPHA, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, WM_CLOSE, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT};
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, GetWindowLongPtrW, IsWindowVisible, PostMessageW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, LWA_ALPHA, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, WM_CLOSE, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT};
+use windows::Win32::Foundation::{BOOL, HWND, LPARAM, WPARAM};
 
 const PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
 
@@ -52,42 +52,58 @@ fn meaning(id: &str, name: &str) -> Option<bool> {
         None
     }
 }
+/// The frames of the apps of the store, and whether each is on the screen. The page of night light lives in one.
+fn frames() -> Vec<(isize, bool)> {
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+        let mut name = [0u16; 32];
+        let n = GetClassNameW(h, &mut name) as usize;
+        if String::from_utf16_lossy(&name[..n]) == "ApplicationFrameWindow" {
+            (*(l.0 as *mut Vec<(isize, bool)>)).push((h.0 as isize, IsWindowVisible(h).as_bool()));
+        }
+        BOOL(1)
+    }
+    let mut all = vec![];
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(&mut all as *mut _ as isize));
+    }
+    all
+}
 /// Newer versions of Windows keep the state of night light where the registry does not show it, and ignore what is
-/// written there. What is left is the button of its own page: it is pressed there, and the page is closed again.
-/// Returns whether it was found.
+/// written there. What is left is the button of its own page: it is pressed there, and the page is closed again, all of it
+/// while the window is see-through and out of the screen. Returns whether the button was found.
 pub fn press(on: bool) -> bool {
     let tried = || -> Result<bool> {
         unsafe {
             let ui: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
             let button = ui.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_ButtonControlTypeId.0))?;
-            let frames_now = || -> Result<Vec<(IUIAutomationElement, isize)>> {
-                let all = ui.GetRootElement()?.FindAll(TreeScope_Children, &ui.CreateTrueCondition()?)?;
-                let mut out = vec![];
-                for i in 0..all.Length()? {
-                    let f = all.GetElement(i)?;
-                    if f.CurrentClassName().map(|c| c.to_string()).unwrap_or_default() == "ApplicationFrameWindow" {
-                        let h = f.CurrentNativeWindowHandle().map(|h| h.0 as isize).unwrap_or(0);
-                        out.push((f, h));
+            // A window that was on the screen before is the user's, and is left alone.
+            let before = frames();
+            crate::util::run("ms-settings:nightlight", "", false);
+            let mut ours: Vec<isize> = vec![];
+            let started = std::time::Instant::now();
+            let mut looked = std::time::Instant::now();
+            while started.elapsed() < std::time::Duration::from_secs(8) {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+                for (h, visible) in frames() {
+                    if visible && !before.contains(&(h, true)) && !ours.contains(&h) {
+                        ours.push(h);
                     }
                 }
-                Ok(out)
-            };
-            // A window that was there before is the user's, and is left alone.
-            let before: Vec<isize> = frames_now()?.into_iter().map(|f| f.1).collect();
-            crate::util::run("ms-settings:nightlight", "", false);
-            for _ in 0..400 {
-                std::thread::sleep(std::time::Duration::from_millis(15));
-                for (frame, handle) in frames_now()? {
-                    let new = !before.contains(&handle);
-                    // Out of sight at once, so that nothing shows of the page.
-                    if new {
-                        // Fully see-through, out of the taskbar, and not under the pointer.
-                        let h = HWND(handle as _);
-                        let style = GetWindowLongPtrW(h, GWL_EXSTYLE);
-                        SetWindowLongPtrW(h, GWL_EXSTYLE, style | (WS_EX_LAYERED.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TRANSPARENT.0) as isize);
-                        let _ = SetLayeredWindowAttributes(h, Default::default(), 0, LWA_ALPHA);
-                        let _ = SetWindowPos(HWND(handle as _), None, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-                    }
+                for h in &ours {
+                    let h = HWND(*h as _);
+                    // Fully see-through, out of the taskbar, not under the pointer, and out of the screen.
+                    let style = GetWindowLongPtrW(h, GWL_EXSTYLE);
+                    SetWindowLongPtrW(h, GWL_EXSTYLE, style | (WS_EX_LAYERED.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TRANSPARENT.0) as isize);
+                    let _ = SetLayeredWindowAttributes(h, Default::default(), 0, LWA_ALPHA);
+                    let _ = SetWindowPos(h, None, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                }
+                // Reading the page is slower than hiding it.
+                if ours.is_empty() || looked.elapsed() < std::time::Duration::from_millis(80) {
+                    continue;
+                }
+                looked = std::time::Instant::now();
+                for h in &ours {
+                    let Ok(frame) = ui.ElementFromHandle(HWND(*h as _)) else { continue };
                     let Ok(all) = frame.FindAll(TreeScope_Descendants, &button) else { continue };
                     for j in 0..all.Length()? {
                         let b = all.GetElement(j)?;
@@ -99,12 +115,15 @@ pub fn press(on: bool) -> bool {
                             b.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)?.Invoke()?;
                             std::thread::sleep(std::time::Duration::from_millis(400));
                         }
-                        if new {
-                            let _ = PostMessageW(Some(HWND(handle as _)), WM_CLOSE, WPARAM(0), LPARAM(0));
+                        for h in &ours {
+                            let _ = PostMessageW(Some(HWND(*h as _)), WM_CLOSE, WPARAM(0), LPARAM(0));
                         }
                         return Ok(true);
                     }
                 }
+            }
+            for h in &ours {
+                let _ = PostMessageW(Some(HWND(*h as _)), WM_CLOSE, WPARAM(0), LPARAM(0));
             }
             Ok(false)
         }
