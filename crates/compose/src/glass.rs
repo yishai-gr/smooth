@@ -227,7 +227,7 @@ impl Glass {
                     let fx = Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 });
                     // Blurred a good deal more than Windows does it, so that nothing behind the bubbles stays sharp.
                     let more = Effect::blur(fx.cast::<IGraphicsEffectSource>()?, 14.0);
-                    let make = |e: &IGraphicsEffect| -> Result<CompositionEffectBrush> {
+                    let make = |e: &windows::Graphics::Effects::IGraphicsEffect| -> Result<windows::UI::Composition::CompositionEffectBrush> {
                         let brush = c.CreateEffectFactory(e)?.CreateBrush()?;
                         brush.SetSourceParameter(h!("behind"), &behind)?;
                         Ok(brush)
