@@ -954,3 +954,6 @@ km/h = км/ч
 20 s = 20 с
 Auto = Авто
 Every app = Всички приложения
+Resources in one island = Resources in one island
+Memory, processor and network side by side = Memory, processor and network side by side
+Phone = Phone

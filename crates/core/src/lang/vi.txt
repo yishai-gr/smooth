@@ -952,3 +952,6 @@ km/h = km/h
 10 s = 10 giây
 20 s = 20 giây
 Auto = Tự động
+Resources in one island = Resources in one island
+Memory, processor and network side by side = Memory, processor and network side by side
+Phone = Phone

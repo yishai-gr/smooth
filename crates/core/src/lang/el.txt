@@ -951,3 +951,6 @@ km/h = χλμ/ώ
 20 s = 20 δ
 Auto = Αυτόματο
 Every app = Όλες οι εφαρμογές
+Resources in one island = Resources in one island
+Memory, processor and network side by side = Memory, processor and network side by side
+Phone = Phone

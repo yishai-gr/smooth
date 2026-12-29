@@ -947,3 +947,6 @@ km/h = किमी/घं
 20 s = 20 से
 Auto = स्वतः
 Every app = सभी ऐप्स
+Resources in one island = Resources in one island
+Memory, processor and network side by side = Memory, processor and network side by side
+Phone = Phone
