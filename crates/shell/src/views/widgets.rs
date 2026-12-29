@@ -325,7 +325,7 @@ fn weather(ui: &mut Ui, mut a: Rect) {
     let (candles, havdalah) = shabbat(st);
     // A row of its own, so the others keep their places.
     while facts.len() % 3 != 0 {
-        facts.push((String::new(), String::new(), c.dim));
+        facts.push(("", String::new(), c.dim));
     }
     facts.extend(candles.map(|m| (tr("Candle lighting"), st.clock(m), c.dim)));
     facts.extend(havdalah.map(|m| (tr("Havdalah"), st.clock(m), c.dim)));
