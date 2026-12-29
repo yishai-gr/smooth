@@ -55,14 +55,6 @@ pub fn on(state: &[u8]) -> Option<bool> {
 /// The record that switches it, as if done by hand. `now` is in seconds since 1970.
 pub fn switched(state: &[u8], to: bool, now: u64) -> Option<Vec<u8>> {
     let (before, _) = read(state)?;
-    record(before, to, now)
-}
-/// A record for when there is none, or none that is understood: night light was never used, or has been set up in
-/// a way this does not know. It is written as if done by hand, and Windows takes it as it takes that.
-pub fn fresh(to: bool, now: u64) -> Option<Vec<u8>> {
-    record(0, to, now)
-}
-fn record(before: u64, to: bool, now: u64) -> Option<Vec<u8>> {
     let mut body = [BODY, if to { ON } else { &[] }, BY_HAND, WHEN].concat();
     // In steps of 100 nanoseconds since 1601.
     put(&mut body, (now + 11_644_473_600) * 10_000_000);
@@ -96,13 +88,6 @@ mod tests {
         // The same as Windows writes, but for the parts of a second.
         let again = switched(OFF, false, WRITTEN - 1).unwrap();
         assert_eq!((again.len(), &again[15..28], &again[32..]), (OFF.len(), &OFF[15..28], &OFF[32..]));
-    }
-
-    #[test]
-    fn there_is_always_a_record_to_write() {
-        let lit = fresh(true, WRITTEN).unwrap();
-        assert_eq!(read(&lit), Some((WRITTEN, true)));
-        assert_eq!(read(&fresh(false, WRITTEN).unwrap()), Some((WRITTEN, false)));
     }
 
     #[test]

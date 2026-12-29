@@ -603,10 +603,6 @@ impl App {
         a.look_at_keyboard();
         a.look_for_drives();
         a.arrived();
-        util::thread("night light", || {
-            std::thread::sleep(std::time::Duration::from_secs(15));
-            os::night::warm();
-        });
         if !a.st.cfg.general.welcomed && !run.hands_off {
             a.open(What::Welcome(0), None, None);
         }
@@ -1075,13 +1071,9 @@ impl App {
             }
             Tick::Night => {
                 if let Some(on) = self.st.night {
-                    // Where the registry is ignored, the button of the page of night light is pressed.
-                    util::thread("night light", move || {
-                        if !os::night::press(on) {
-                            os::night::switch(on);
-                        }
-                    });
+                    os::night::switch(on);
                 }
+                self.st.night = os::night::get();
                 self.dirty |= topic::POWER;
             }
             Tick::Devices => {
@@ -2821,8 +2813,8 @@ impl App {
                         self.look_for_drives();
                         self.st.all_dark = util::all_dark();
                         self.st.saver_kept = Some(os::power::saver_armed());
-                        // Newer Windows does not write it down, so what was last done here stands.
-                        if self.st.night.is_none() {
+                        // Until it is written down, our own change is the newer one.
+                        if !self.waiting(Tick::Night) {
                             self.st.night = os::night::get();
                         }
                         let _ = self.to.net.send(net::Cmd::Refresh);
