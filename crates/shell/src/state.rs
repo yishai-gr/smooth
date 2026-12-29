@@ -346,6 +346,8 @@ pub enum Act {
     /// Connect a VPN, or let it go.
     Vpn(String, bool),
     Night(bool),
+    /// Battery saver, by way of the level at which Windows turns it on.
+    Saver(bool),
     /// Windows and the apps, not our own theme.
     AllDark(bool),
     /// Connect a paired device, or let it go.
@@ -673,6 +675,8 @@ pub struct State {
     pub all_dark: bool,
     /// Whether night light is on, if we can tell.
     pub night: Option<bool>,
+    /// Whether battery saver is set to stay on while on battery, if we have asked.
+    pub saver: Option<bool>,
     pub plans: Vec<os::power::Plan>,
     pub in_use: os::privacy::InUse,
     /// The drives that can be pulled out, and the numbers of those that somebody wants to.
@@ -892,6 +896,7 @@ impl State {
             mode: None,
             all_dark: false,
             night: None,
+            saver: None,
             plans: vec![],
             drives: vec![],
             ejecting: vec![],

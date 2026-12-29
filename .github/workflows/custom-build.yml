@@ -18,7 +18,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo test --locked -p smooth-core night
+      - run: cargo test --workspace --locked
       - run: cargo build --release --locked -p smooth-shell
       - uses: actions/upload-artifact@v4
         with:

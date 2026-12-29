@@ -10,6 +10,7 @@ use windows::Win32::Graphics::Gdi::HMONITOR;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::LibraryLoader::*;
 use windows::Win32::System::Power::*;
+use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use windows::Win32::System::SystemServices::{GUID_POWERSCHEME_PERSONALITY, NO_SUBGROUP_GUID};
 use windows::Win32::System::IO::DeviceIoControl;
 
@@ -122,6 +123,37 @@ pub fn plans() -> Vec<Plan> {
             }
         }
         out
+    }
+}
+const SAVER_GROUP: GUID = GUID::from_u128(0xde830923_a562_41af_a086_e3a2c6bad2da);
+const SAVER_LEVEL: GUID = GUID::from_u128(0xe69653ca_cf7f_4f05_aa73_cb833fa90ad4);
+const SAVER_KEPT: &str = r"Software\Smooth";
+/// The battery level under which Windows turns battery saver on by itself, in the plan in use.
+fn saver_level(plan: &GUID) -> Option<u32> {
+    let mut v = 0u32;
+    let e = unsafe { PowerReadDCValueIndex(None, Some(plan), Some(&SAVER_GROUP), Some(&SAVER_LEVEL), &mut v) };
+    (e.0 == 0).then_some(v)
+}
+/// Whether battery saver is on whenever the computer runs on battery.
+pub fn saver_armed() -> bool {
+    active_plan().and_then(|p| saver_level(&p)) == Some(100)
+}
+/// Windows lets nobody switch battery saver, but its level can be set: at 100 % it is on all the time the computer runs
+/// on battery, which is the only time it applies. Switching it off puts back what was set before.
+pub fn set_saver(on: bool) {
+    let Some(plan) = active_plan() else { return };
+    let Some(now) = saver_level(&plan) else { return };
+    let to = if on {
+        if now != 100 {
+            let _ = crate::util::reg_set_u32(HKEY_CURRENT_USER, SAVER_KEPT, "SaverLevel", now);
+        }
+        100
+    } else {
+        crate::util::reg_u32(HKEY_CURRENT_USER, SAVER_KEPT, "SaverLevel").unwrap_or(20)
+    };
+    unsafe {
+        let _ = PowerWriteDCValueIndex(None, &plan, Some(&SAVER_GROUP), Some(&SAVER_LEVEL), to);
+        let _ = PowerSetActiveScheme(None, Some(&plan));
     }
 }
 fn set_plan(id: u128) {

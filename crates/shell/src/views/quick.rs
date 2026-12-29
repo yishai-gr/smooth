@@ -420,8 +420,11 @@ fn small_tile(ui: &mut Ui, r: Rect, t: Tile) {
         Tile::DarkMode => (Some(st.all_dark), Act::AllDark(!st.all_dark)),
         Tile::Airplane => (st.net.airplane, st.net.airplane.map_or(page(t), |on| Act::Airplane(!on))),
         Tile::Hotspot => (st.net.hotspot, st.net.hotspot.map_or(page(t), |on| Act::Hotspot(!on))),
-        // Windows lets nobody else switch it.
-        Tile::BatterySaver => (st.battery.map(|b| b.saver), page(t)),
+        // Windows lets nobody switch it, so its level is set instead.
+        Tile::BatterySaver => {
+            let on = st.battery.is_some_and(|b| b.saver) || st.saver == Some(true);
+            (st.battery.map(|_| on), Act::Saver(!on))
+        }
         Tile::Microphones => {
             let quiet = st.sound.quiet == Some(true);
             (glyph, name) = if quiet { (g::MIC_OFF, tr("Muted")) } else { (g::MIC, tr("Microphone")) };
