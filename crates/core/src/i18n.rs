@@ -523,7 +523,9 @@ pub fn weekday_short(w: usize) -> &'static str {
 pub fn weekday_alone(w: usize) -> &'static str {
     let short = weekday_short(w);
     if rtl() && short.chars().count() == 1 {
-        weekday(w)
+        // `יום שלישי` is `שלישי` when the day stands by itself.
+        let long = weekday(w);
+        long.strip_prefix("יום ").unwrap_or(long)
     } else {
         short
     }

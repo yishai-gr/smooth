@@ -32,14 +32,21 @@ pub fn switch(on: bool) {
 }
 
 /// Which button of the page says "turn on now" (`Some(true)`) or "turn off now" (`Some(false)`), by its words.
-fn meaning(name: &str) -> Option<bool> {
+fn meaning(id: &str, name: &str) -> Option<bool> {
+    // The name begins with invisible marks in Hebrew; the identifier of the button does not change with the language.
+    if id.contains("ManualToggleOn") {
+        return Some(true);
+    }
+    if id.contains("ManualToggleOff") {
+        return Some(false);
+    }
     let n = name.to_lowercase();
     if !(n.contains("now") || n.contains("עכשיו") || n.contains("כעת")) {
         return None;
     }
-    if n.contains("turn on") || n.starts_with("הפעל") {
+    if n.contains("turn on") || n.contains("הפעל") {
         Some(true)
-    } else if n.contains("turn off") || n.starts_with("כבה") {
+    } else if n.contains("turn off") || n.contains("כבה") {
         Some(false)
     } else {
         None
@@ -65,7 +72,9 @@ pub fn press(on: bool) -> bool {
                     let Ok(all) = frame.FindAll(TreeScope_Descendants, &button) else { continue };
                     for j in 0..all.Length()? {
                         let b = all.GetElement(j)?;
-                        let Some(says) = b.CurrentName().ok().and_then(|n| meaning(&n.to_string())) else { continue };
+                        let id = b.CurrentAutomationId().map(|i| i.to_string()).unwrap_or_default();
+                        let name = b.CurrentName().map(|n| n.to_string()).unwrap_or_default();
+                        let Some(says) = meaning(&id, &name) else { continue };
                         // It says what pressing it does; already so, there is nothing to press.
                         if says == on {
                             b.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)?.Invoke()?;
