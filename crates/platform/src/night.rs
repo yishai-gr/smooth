@@ -156,7 +156,9 @@ public class W4 {
  public static void Hide(long hh){ var h=new IntPtr(hh); int st=GetWindowLong(h,-20); SetWindowLong(h,-20,st|0x80000|0x80|0x20); SetLayeredWindowAttributes(h,0,0,2); SetWindowPos(h,IntPtr.Zero,-32000,-32000,0,0,0x1|0x4|0x10); }
 }
 '@
+$log="$env:TEMP\smooth-night.log"; Add-Content $log ("start want=$want " + (Get-Date -Format o))
 $ours=@(); foreach($f in [W4]::Frames()){ if($f[2] -eq 1 -and $f[1] -eq 1){ $ours+=$f[0] } }
+Add-Content $log "existing offscreen: $($ours.Count)"
 $before=[W4]::Frames()
 if($ours.Count -eq 0){ Start-Process ms-settings:nightlight }
 $sw=[Diagnostics.Stopwatch]::StartNew(); $done=$false; $found=$false; $last=0
@@ -164,9 +166,10 @@ while($sw.ElapsedMilliseconds -lt 8000 -and -not $done){
  foreach($f in [W4]::Frames()){ if($f[1] -eq 1 -and ($f[2] -eq 1 -or -not ($before|?{$_[0] -eq $f[0] -and $_[1] -eq 1})) -and ($ours -notcontains $f[0])){ $ours+=$f[0] } }
  foreach($h in $ours){ [W4]::Hide($h) }
  if($ours.Count -gt 0 -and ($sw.ElapsedMilliseconds-$last) -gt 80){ $last=$sw.ElapsedMilliseconds
-  foreach($h in $ours){ try{ $el=[System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$h); $c=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button); foreach($b in $el.FindAll([System.Windows.Automation.TreeScope]::Descendants,$c)){ $id=$b.Current.AutomationId; if($id -like '*ManualToggle*'){ $found=$true; if($id -like "*ManualToggle$want*"){ $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }; $done=$true; break } } }catch{} } }
+  foreach($h in $ours){ try{ $el=[System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$h); $c=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button); foreach($b in $el.FindAll([System.Windows.Automation.TreeScope]::Descendants,$c)){ $id=$b.Current.AutomationId; if($id -like '*ManualToggle*'){ $found=$true; Add-Content $log "button $id at $($sw.ElapsedMilliseconds)ms"; if($id -like "*ManualToggle$want*"){ $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }; $done=$true; break } } }catch{} } }
  Start-Sleep -Milliseconds 2 }
 if(-not $found){ foreach($x in $ours){ [void][W4]::PostMessage([IntPtr]$x,0x10,[IntPtr]::Zero,[IntPtr]::Zero) } }
+Add-Content $log "end found=$found ours=$($ours.Count) at $($sw.ElapsedMilliseconds)ms"
 if($found){ exit 0 } else { exit 1 }"##;
 
 /// Presses the button of night light on its own page, with nothing to be seen. Returns whether the button was found.
@@ -187,6 +190,9 @@ fn run(want: &str) -> bool {
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File"])
         .arg(&path)
         .arg(want)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::fs::File::create(std::env::temp_dir().join("smooth-night.err")).map(std::process::Stdio::from).unwrap_or_else(|_| std::process::Stdio::null()))
         .creation_flags(0x0800_0000)
         .status()
         .map(|s| s.success())
