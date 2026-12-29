@@ -225,8 +225,14 @@ impl Glass {
                     // Raw blur washes colours out; put some life back.
                     let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
                     let fx = Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 });
-                    let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
-                    brush.SetSourceParameter(h!("behind"), &behind)?;
+                    // Blurred a good deal more than Windows does it, so that nothing behind the bubbles stays sharp.
+                    let more = Effect::blur(fx.cast::<IGraphicsEffectSource>()?, 14.0);
+                    let make = |e: &IGraphicsEffect| -> Result<CompositionEffectBrush> {
+                        let brush = c.CreateEffectFactory(e)?.CreateBrush()?;
+                        brush.SetSourceParameter(h!("behind"), &behind)?;
+                        Ok(brush)
+                    };
+                    let brush = make(&more).or_else(|_| make(&fx))?;
                     self.backdrop.SetBrush(&brush)?;
                 } else {
                     self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?;

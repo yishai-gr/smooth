@@ -765,9 +765,23 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::Memory if st.cfg.bar.together && !f.down => {
             let form = if form == Meters::Full { Meters::Compact } else { form };
             filled(f, form, g::MEMORY, st.stats.mem_used, st.stats.mem_total);
-            f.gap(14.0);
+            // Each part opens its own panel, and the click area goes under what is drawn.
+            let part = |f: &mut Flow, from: f32, i: Island, label: &str| {
+                let r = f.since(from, 4.0);
+                if let Some(ui) = &mut f.ui {
+                    let s = ui.spot(r, label, 16.0, Act::Toggle(What::Widget(i)));
+                    s.detail = detail(st, i, 0);
+                }
+            };
+            f.gap(10.0);
+            let from = f.x;
+            f.gap(4.0);
             busy(f, form, g::CPU, Some(st.stats.cpu), &st.cpu);
-            f.gap(14.0);
+            f.gap(4.0);
+            part(f, from, Island::Cpu, tr("Processor"));
+            f.gap(10.0);
+            let from = f.x;
+            f.gap(4.0);
             let lines = [('↑', st.stats.up, -14.5), ('↓', st.stats.down, 0.5)].map(|(way, v, y)| (way.to_string(), speed(&st.cfg.bar, v), y));
             let w = lines.iter().map(|l| f.wide(&l.1, 11.5, 400)).fold(f.wide(&wide_speed(&st.cfg.bar), 11.5, 400), f32::max).ceil() + 1.0;
             f.add(13.0 + w, |ui, r| {
@@ -777,6 +791,8 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     ui.text(v, rect(l.x + 13.0, l.y, w, l.h), 11.5, 400, c.text);
                 }
             });
+            f.gap(4.0);
+            part(f, from, Island::Network, tr("Network"));
         }
         Island::Memory => filled(f, form, g::MEMORY, st.stats.mem_used, st.stats.mem_total),
         Island::Cpu => busy(f, form, g::CPU, Some(st.stats.cpu), &st.cpu),
