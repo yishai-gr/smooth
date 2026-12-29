@@ -58,7 +58,9 @@ fn frames() -> Vec<(isize, bool, bool)> {
         let mut name = [0u16; 32];
         let n = GetClassNameW(h, &mut name) as usize;
         if String::from_utf16_lossy(&name[..n]) == "ApplicationFrameWindow" {
-            let mut r = RECT::default();\n            let _ = GetWindowRect(h, &mut r);\n            (*(l.0 as *mut Vec<(isize, bool, bool)>)).push((h.0 as isize, IsWindowVisible(h).as_bool(), r.left < -30000));
+            let mut r = RECT::default();
+            let _ = GetWindowRect(h, &mut r);
+            (*(l.0 as *mut Vec<(isize, bool, bool)>)).push((h.0 as isize, IsWindowVisible(h).as_bool(), r.left < -30000));
         }
         BOOL(1)
     }
