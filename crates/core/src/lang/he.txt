@@ -962,3 +962,5 @@ Candle lighting = הדלקת נרות
 Havdalah = הבדלה
 Calm bar = סרגל רגוע
 Hides the meters and the feeds, and keeps what is needed = מסתיר מדדים ועדכונים ומשאיר רק את הנחוץ
+Islands stay capsules on the strip = הקפסולות נשארות קפסולות על הפס
+Each island keeps its own glass on the background = כל אי שומר על הזכוכית שלו מעל הרקע

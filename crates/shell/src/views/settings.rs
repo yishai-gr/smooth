@@ -376,6 +376,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.reserve_space",
             "bar.distance",
             "bar.backing",
+            "bar.capsules",
             "bar.locked",
             "bar.scrolling",
         ],
@@ -702,6 +703,9 @@ fn bar(l: &mut List) {
         tr("One strip of glass from side to side"),
         picks!(cfg.bar.backing, bar.backing; tr("Off") => Backing::Off, tr("When maximised") => Backing::Filled, tr("Always") => Backing::Always),
     );
+    if cfg.bar.backing != Backing::Off {
+        l.toggle(tr("Islands stay capsules on the strip"), tr("Each island keeps its own glass on the background"), cfg.bar.capsules, |c| c.bar.capsules ^= true);
+    }
     l.toggle(tr("Lock the layout"), tr("Islands and apps stay where they are"), cfg.bar.locked, |c| c.bar.locked ^= true);
     l.button(tr("Reset the layout"), tr("The islands you see at the start come back to their places"), tr("Reset"), Act::Set(Rc::new(|c| c.bar.reset_layout())));
     if !cfg.bar.edge.upright() {

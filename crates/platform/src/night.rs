@@ -6,7 +6,7 @@ use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
-use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SetWindowPos, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, WM_CLOSE};
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, PostMessageW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, LWA_ALPHA, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, WM_CLOSE, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 
 const PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
@@ -75,12 +75,17 @@ pub fn press(on: bool) -> bool {
             // A window that was there before is the user's, and is left alone.
             let before: Vec<isize> = frames_now()?.into_iter().map(|f| f.1).collect();
             crate::util::run("ms-settings:nightlight", "", false);
-            for _ in 0..150 {
-                std::thread::sleep(std::time::Duration::from_millis(40));
+            for _ in 0..400 {
+                std::thread::sleep(std::time::Duration::from_millis(15));
                 for (frame, handle) in frames_now()? {
                     let new = !before.contains(&handle);
                     // Out of sight at once, so that nothing shows of the page.
                     if new {
+                        // Fully see-through, out of the taskbar, and not under the pointer.
+                        let h = HWND(handle as _);
+                        let style = GetWindowLongPtrW(h, GWL_EXSTYLE);
+                        SetWindowLongPtrW(h, GWL_EXSTYLE, style | (WS_EX_LAYERED.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TRANSPARENT.0) as isize);
+                        let _ = SetLayeredWindowAttributes(h, Default::default(), 0, LWA_ALPHA);
                         let _ = SetWindowPos(HWND(handle as _), None, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
                     }
                     let Ok(all) = frame.FindAll(TreeScope_Descendants, &button) else { continue };

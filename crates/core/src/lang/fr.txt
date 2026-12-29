@@ -962,3 +962,5 @@ Candle lighting = Candle lighting
 Havdalah = Havdalah
 Calm bar = Calm bar
 Hides the meters and the feeds, and keeps what is needed = Hides the meters and the feeds, and keeps what is needed
+Islands stay capsules on the strip = Islands stay capsules on the strip
+Each island keeps its own glass on the background = Each island keeps its own glass on the background
