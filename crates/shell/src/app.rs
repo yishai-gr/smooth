@@ -603,6 +603,10 @@ impl App {
         a.look_at_keyboard();
         a.look_for_drives();
         a.arrived();
+        util::thread("night light", || {
+            std::thread::sleep(std::time::Duration::from_secs(15));
+            os::night::warm();
+        });
         if !a.st.cfg.general.welcomed && !run.hands_off {
             a.open(What::Welcome(0), None, None);
         }
