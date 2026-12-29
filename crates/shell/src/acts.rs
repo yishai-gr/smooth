@@ -1113,10 +1113,10 @@ impl App {
     }
 
     /// The colour under the pointer, and the click that takes it.
-    pub fn picked(&mut self, p: Option<(smooth_core::color::Color, i32, i32, bool)>) {
+    pub fn picked(&mut self, p: Option<(smooth_core::color::Color, i32, i32, bool, Vec<u32>)>) {
         self.shown.picker = None;
         self.dirty |= topic::VIEW;
-        let Some((c, x, y, taken)) = p else { return };
+        let Some((c, x, y, taken, around)) = p else { return };
         let hex = c.hex();
         if taken {
             self.copy(&hex);
@@ -1126,7 +1126,9 @@ impl App {
             }
             self.say(tr("Copied"), &hex);
         } else {
-            self.cursor_tip(hex, x, y);
+            // The colour, and after a separator the pixels around it, for the magnifier.
+            let grid: String = around.iter().map(|p| format!("{p:06x}")).collect();
+            self.cursor_tip(format!("{hex}\u{1}{grid}"), x, y);
         }
     }
 

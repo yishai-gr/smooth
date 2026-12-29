@@ -81,7 +81,7 @@ pub fn title(st: &State, w: &What) -> String {
         What::Menu(Menu::Keyboard) => tr("Keyboard language").into(),
         What::Menu(Menu::Desktops) => tr("Virtual desktops").into(),
         What::Menu(_) => tr("Menu").into(),
-        What::Tip(t) => t.clone(),
+        What::Tip(t) => loupe(t).0.to_string(),
         What::Note => tr("Notifications").into(),
         What::Island(i) | What::Widget(i) => settings::island_name(*i).into(),
     }
@@ -218,6 +218,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Carried(_) => widgets::PREVIEW,
         What::Menu(m) => menu::size(st, sh, ctx, m),
         What::Note => note::size(st, sh),
+        What::Tip(t) if loupe(t).1.is_some() => (CELLS as f32 * CELL + 24.0, CELLS as f32 * CELL + 52.0),
         What::Tip(t) => (sh.measure(t, 12.5, 400, None).0.min(640.0).ceil() + 22.0 + if swatch(t).is_some() { 22.0 } else { 0.0 }, 30.0),
         What::Settings(_) => (settings::W.min(ctx.w - 24.0), settings::H.min(ctx.h - 90.0)),
         What::Welcome(_) => welcome::SIZE,
@@ -230,7 +231,19 @@ pub fn flows(a: &What, b: &What) -> bool {
 }
 /// A tip that names a colour shows it too.
 fn swatch(t: &str) -> Option<smooth_core::color::Color> {
+    let t = loupe(t).0;
     t.starts_with('#').then(|| smooth_core::color::Color::parse(t)).flatten()
+}
+/// The pixels of the colour picker's magnifier on a side, and how large each is drawn.
+pub const CELLS: usize = crate::pick::LOUPE as usize;
+const CELL: f32 = 12.0;
+/// What a tip says, and the pixels around the pointer that come after it, as six digits for each, while a colour is picked.
+fn loupe(t: &str) -> (&str, Option<&str>) {
+    match t.split_once('\u{1}') {
+        Some((text, grid)) if grid.len() == CELLS * CELLS * 6 => (text, Some(grid)),
+        Some((text, _)) => (text, None),
+        None => (t, None),
+    }
 }
 
 /// Corner radius of glass of that size.
@@ -264,12 +277,28 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Menu(m) => menu::draw(ui, m),
         What::Note => note::draw(ui),
         What::Tip(t) => {
+            let (label, grid) = loupe(t);
             let mut a = ui.p.area();
-            if let Some(c) = swatch(t) {
+            if let Some(g) = grid {
+                let side = CELLS as f32 * CELL;
+                let (x0, y0) = (a.x + (a.w - side) / 2.0, a.y + 12.0);
+                ui.p.fill(smooth_core::rect(x0 - 1.0, y0 - 1.0, side + 2.0, side + 2.0), 3.0, smooth_core::color::rgb(0x202020));
+                for i in 0..CELLS * CELLS {
+                    let c = u32::from_str_radix(&g[i * 6..i * 6 + 6], 16).unwrap_or(0);
+                    let (cx, cy) = ((i % CELLS) as f32, (i / CELLS) as f32);
+                    ui.p.fill(smooth_core::rect(x0 + cx * CELL + 0.5, y0 + cy * CELL + 0.5, CELL - 1.0, CELL - 1.0), 0.0, smooth_core::color::rgb(c));
+                }
+                // The one that is taken, in a frame that shows on light and on dark.
+                let mid = (CELLS / 2) as f32 * CELL;
+                ui.p.stroke(smooth_core::rect(x0 + mid - 1.5, y0 + mid - 1.5, CELL + 3.0, CELL + 3.0), 1.0, 1.5, smooth_core::color::BLACK);
+                ui.p.stroke(smooth_core::rect(x0 + mid - 0.5, y0 + mid - 0.5, CELL + 1.0, CELL + 1.0), 1.0, 1.5, smooth_core::color::WHITE);
+                a = smooth_core::rect(a.x, y0 + side + 6.0, a.w, 24.0);
+            }
+            if let Some(c) = swatch(label) {
                 a.cut_left(9.0);
                 ui.p.fill(a.cut_left(16.0).center(16.0, 16.0), 5.0, c);
             }
-            ui.center(t, a.inset(6.0, 0.0), 12.5, 400, ui.c.text)
+            ui.center(label, a.inset(6.0, 0.0), 12.5, 400, ui.c.text)
         }
         What::Settings(p) => settings::draw(ui, *p),
         What::Welcome(n) => welcome::draw(ui, *n),

@@ -56,6 +56,37 @@ fn under(x: i32, y: i32) -> Color {
         smooth_core::color::rgb((c & 0xff) << 16 | (c & 0xff00) | (c >> 16 & 0xff))
     }
 }
+/// How many pixels on a side the magnifier shows. Odd, so that one is in the middle.
+pub const LOUPE: i32 = 11;
+/// The pixels around a point, row by row, as 0xRRGGBB: one copy of that small part of the screen, not a call for each.
+fn around(x: i32, y: i32) -> Option<Vec<u32>> {
+    let n = LOUPE;
+    let mut out = vec![0u32; (n * n) as usize];
+    let mut done = false;
+    unsafe {
+        let screen = GetDC(None);
+        let mem = CreateCompatibleDC(Some(screen));
+        let bitmap = CreateCompatibleBitmap(screen, n, n);
+        let old = SelectObject(mem, bitmap.into());
+        if BitBlt(mem, 0, 0, n, n, Some(screen), x - n / 2, y - n / 2, SRCCOPY).is_ok() {
+            let mut info = BITMAPINFO::default();
+            info.bmiHeader = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: n, biHeight: -n, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB.0, ..Default::default() };
+            let mut bgra = vec![0u32; (n * n) as usize];
+            if GetDIBits(mem, bitmap, 0, n as u32, Some(bgra.as_mut_ptr() as _), &mut info, DIB_RGB_COLORS) > 0 {
+                for (o, p) in out.iter_mut().zip(bgra) {
+                    // Kept as 0x00rrggbb in memory order blue, green, red.
+                    *o = p & 0xffffff;
+                }
+                done = true;
+            }
+        }
+        SelectObject(mem, old);
+        let _ = DeleteObject(bitmap.into());
+        let _ = DeleteDC(mem);
+        ReleaseDC(None, screen);
+    }
+    done.then_some(out)
+}
 fn finish(state: u8) -> LRESULT {
     STATE.store(state, SeqCst);
     unsafe { PostQuitMessage(0) };
@@ -119,10 +150,14 @@ pub fn colour(link: &Link) {
                 break;
             }
             // What is under a resting pointer may change as well.
-            let now = (under(x, y), x, y, state == TAKEN);
-            if last != Some(now) {
+            // The one in the middle of what is shown is the one that is taken, so that they agree.
+            let now = match around(x, y) {
+                Some(grid) => (smooth_core::color::rgb(grid[grid.len() / 2]), x, y, state == TAKEN, grid),
+                None => (under(x, y), x, y, state == TAKEN, vec![]),
+            };
+            if last.as_ref() != Some(&now) {
                 last = Some(now);
-                link.send(Msg::Picked(last));
+                link.send(Msg::Picked(last.clone()));
             }
             if state == TAKEN {
                 break;

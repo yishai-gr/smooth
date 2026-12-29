@@ -132,7 +132,7 @@ const SAVER_KEPT: &str = r"Software\Smooth";
 fn saver_level(plan: &GUID) -> Option<u32> {
     let mut v = 0u32;
     let e = unsafe { PowerReadDCValueIndex(None, Some(plan), Some(&SAVER_GROUP), Some(&SAVER_LEVEL), &mut v) };
-    (e.0 == 0).then_some(v)
+    (e == 0).then_some(v)
 }
 /// Whether battery saver is on whenever the computer runs on battery.
 pub fn saver_armed() -> bool {

@@ -2311,12 +2311,15 @@ impl App {
         let id = util::monitor_at(x, y);
         let Some(s) = self.screens.iter().find(|s| s.m.id == id) else { return };
         let (ux, uy) = s.point(x - s.m.x, y - s.m.y);
+        // The magnifier is wide, and keeps further from the pointer.
+        let wide = text.contains('\u{1}');
         let from = if s.edge.upright() {
             // It goes to the side anyway, away from the bar.
             let p = s.seat(rect(ux, uy, 0.0, 0.0));
             s.edge.place((s.ctx.w, s.ctx.h), Seat { off: p.off + if p.off + 180.0 > s.ctx.w { -170.0 } else { 31.0 }, ..p })
         } else {
-            let side = if ux + 180.0 > s.ctx.w { -90.0 } else { 90.0 };
+            let reach = if wide { 112.0 } else { 90.0 };
+            let side = if ux + reach * 2.0 > s.ctx.w { -reach } else { reach };
             rect(ux + side - 20.0, uy + 10.0, 40.0, 20.0)
         };
         self.shown.picker = Some(Panel { what: What::Tip(text), monitor: id, from });
