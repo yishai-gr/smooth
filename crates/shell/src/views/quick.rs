@@ -415,7 +415,8 @@ fn small_tile(ui: &mut Ui, r: Rect, t: Tile) {
         }
         Tile::Screenshot => (None, Act::Url("ms-screenclip:".into())),
         Tile::ColourPicker => (None, Act::ColorPicker),
-        Tile::NightLight => (st.night, st.night.map_or(page(t), |on| Act::Night(!on))),
+        // Switches at once, also when Windows has not said what it is yet: it is only a right click that opens the page.
+        Tile::NightLight => (st.night, Act::Night(!st.night.unwrap_or(false))),
         Tile::DarkMode => (Some(st.all_dark), Act::AllDark(!st.all_dark)),
         Tile::Airplane => (st.net.airplane, st.net.airplane.map_or(page(t), |on| Act::Airplane(!on))),
         Tile::Hotspot => (st.net.hotspot, st.net.hotspot.map_or(page(t), |on| Act::Hotspot(!on))),

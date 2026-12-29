@@ -13,8 +13,14 @@ pub fn get() -> Option<bool> {
     night::on(&record()?)
 }
 pub fn switch(on: bool) {
+    let old = record();
     // A schedule may have been first.
-    if let Some(d) = record().filter(|d| night::on(d) == Some(!on)).and_then(|d| night::switched(&d, on, now() as u64)) {
+    if old.as_deref().and_then(night::on) == Some(on) {
+        return;
+    }
+    // With no record that is understood, a new one is made, so that the switch works at the first click.
+    let new = old.as_deref().and_then(|d| night::switched(d, on, now() as u64)).or_else(|| night::fresh(on, now() as u64));
+    if let Some(d) = new {
         let _ = reg_set_bytes(HKEY_CURRENT_USER, PATH, "Data", &d);
     }
 }
