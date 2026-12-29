@@ -6,8 +6,8 @@ use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
-use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
-use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SetWindowPos, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, WM_CLOSE};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 
 const PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
 
@@ -56,18 +56,32 @@ fn meaning(id: &str, name: &str) -> Option<bool> {
 /// written there. What is left is the button of its own page: it is pressed there, and the page is closed again.
 /// Returns whether it was found.
 pub fn press(on: bool) -> bool {
-    crate::util::run("ms-settings:nightlight", "", false);
     let tried = || -> Result<bool> {
         unsafe {
             let ui: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
             let button = ui.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_ButtonControlTypeId.0))?;
-            for _ in 0..40 {
-                std::thread::sleep(std::time::Duration::from_millis(150));
-                let frames = ui.GetRootElement()?.FindAll(TreeScope_Children, &ui.CreateTrueCondition()?)?;
-                for i in 0..frames.Length()? {
-                    let frame = frames.GetElement(i)?;
-                    if frame.CurrentClassName().map(|c| c.to_string()).unwrap_or_default() != "ApplicationFrameWindow" {
-                        continue;
+            let frames_now = || -> Result<Vec<(IUIAutomationElement, isize)>> {
+                let all = ui.GetRootElement()?.FindAll(TreeScope_Children, &ui.CreateTrueCondition()?)?;
+                let mut out = vec![];
+                for i in 0..all.Length()? {
+                    let f = all.GetElement(i)?;
+                    if f.CurrentClassName().map(|c| c.to_string()).unwrap_or_default() == "ApplicationFrameWindow" {
+                        let h = f.CurrentNativeWindowHandle().map(|h| h.0 as isize).unwrap_or(0);
+                        out.push((f, h));
+                    }
+                }
+                Ok(out)
+            };
+            // A window that was there before is the user's, and is left alone.
+            let before: Vec<isize> = frames_now()?.into_iter().map(|f| f.1).collect();
+            crate::util::run("ms-settings:nightlight", "", false);
+            for _ in 0..150 {
+                std::thread::sleep(std::time::Duration::from_millis(40));
+                for (frame, handle) in frames_now()? {
+                    let new = !before.contains(&handle);
+                    // Out of sight at once, so that nothing shows of the page.
+                    if new {
+                        let _ = SetWindowPos(HWND(handle as _), None, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
                     }
                     let Ok(all) = frame.FindAll(TreeScope_Descendants, &button) else { continue };
                     for j in 0..all.Length()? {
@@ -80,8 +94,8 @@ pub fn press(on: bool) -> bool {
                             b.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)?.Invoke()?;
                             std::thread::sleep(std::time::Duration::from_millis(400));
                         }
-                        if let Ok(h) = frame.CurrentNativeWindowHandle() {
-                            let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0));
+                        if new {
+                            let _ = PostMessageW(Some(HWND(handle as _)), WM_CLOSE, WPARAM(0), LPARAM(0));
                         }
                         return Ok(true);
                     }

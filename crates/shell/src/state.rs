@@ -1077,6 +1077,8 @@ impl State {
         // Windows writes a date in the calendar of the region, which may be another one.
         let short = || self.dated(day).map_or_else(|| os::util::short_date(day), |d| d.digits.clone());
         match how {
+            // `שלישי, י״ט`.
+            DateShows::Day if smooth_core::i18n::tag().starts_with("he") => format!("{d}, {}", self.day_number(day)),
             DateShows::Day => format!("{d} {}", self.day_number(day)),
             DateShows::Windows => short(),
             DateShows::Full => format!("{d} {}", short()),

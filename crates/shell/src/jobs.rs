@@ -797,7 +797,7 @@ pub fn wallpaper(link: &Link, screens: Vec<(isize, i32, i32, i32, i32)>, blur: b
             small.push((id, p));
             if blur {
                 let mut p = os::wallpaper::pixels(&now, (w / 8).max(1) as u32, (h / 8).max(1) as u32);
-                p.blur(16);
+                p.blur(11);
                 blurred.push((id, p));
             }
         }

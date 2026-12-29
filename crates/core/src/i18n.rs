@@ -522,7 +522,8 @@ pub fn weekday_short(w: usize) -> &'static str {
 /// The short one where it stands alone. Persian shortens to a letter, which only says something in a row of seven.
 pub fn weekday_alone(w: usize) -> &'static str {
     let short = weekday_short(w);
-    if rtl() && short.chars().count() == 1 {
+    // A letter and a geresh, `ג׳`, is a letter that says something in a row of seven.
+    if rtl() && (short.chars().count() == 1 || short.ends_with('׳')) {
         // `יום שלישי` is `שלישי` when the day stands by itself.
         let long = weekday(w);
         long.strip_prefix("יום ").unwrap_or(long)
