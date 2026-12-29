@@ -46,7 +46,7 @@ impl Day {
         Some(day)
     }
     pub fn first(&self) -> bool {
-        matches!(self.number.as_str(), "1" | "初一")
+        matches!(self.number.as_str(), "1" | "初一" | "א׳" | "א'")
     }
     /// The days people look for: the first of a month, and the full moon of a lunar one in East Asia.
     pub fn marked(&self, of: Calendar) -> bool {
@@ -67,7 +67,8 @@ pub fn locale(of: Calendar, tag: &str) -> Option<String> {
         Calendar::Gregorian => (tag, "gregorian", "latn"),
         Calendar::Persian => (tag, "persian", "latn"),
         Calendar::Islamic => (tag, "islamic-umalqura", "latn"),
-        Calendar::Hebrew => (tag, "hebrew", "latn"),
+        // In Hebrew the days and the year are letters: י״ט טבת תשפ״ז.
+        Calendar::Hebrew => (tag, "hebrew", if tag.starts_with("he") { "hebr" } else { "latn" }),
         Calendar::Chinese => (chinese, "chinese", "hanidays"),
         Calendar::Korean => ("ko", "dangi", "latn"),
     };
