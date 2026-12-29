@@ -174,7 +174,35 @@ if($found){ exit 0 } else { exit 1 }"##;
 
 /// Presses the button of night light on its own page, with nothing to be seen. Returns whether the button was found.
 pub fn press(on: bool) -> bool {
-    run(if on { "On" } else { "Off" })
+    quick(on) || run(if on { "On" } else { "Off" })
+}
+/// The page is already open out of sight: its button is pressed from here, which takes a moment and not a second.
+fn quick(on: bool) -> bool {
+    let tried = || -> Result<bool> {
+        unsafe {
+            let ui: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+            let button = ui.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_ButtonControlTypeId.0))?;
+            for (h, visible, away) in frames() {
+                if !(visible && away) {
+                    continue;
+                }
+                let Ok(frame) = ui.ElementFromHandle(HWND(h as _)) else { continue };
+                let Ok(all) = frame.FindAll(TreeScope_Descendants, &button) else { continue };
+                for j in 0..all.Length()? {
+                    let b = all.GetElement(j)?;
+                    let id = b.CurrentAutomationId().map(|i| i.to_string()).unwrap_or_default();
+                    let name = b.CurrentName().map(|n| n.to_string()).unwrap_or_default();
+                    let Some(says) = meaning(&id, &name) else { continue };
+                    if says == on {
+                        b.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)?.Invoke()?;
+                    }
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+    };
+    tried().unwrap_or(false)
 }
 /// Opens the page once, out of sight, so that later its button is only pressed and nothing opens.
 pub fn warm() -> bool {
