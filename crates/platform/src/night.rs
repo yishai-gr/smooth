@@ -6,8 +6,8 @@ use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
-use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, GetWindowLongPtrW, IsWindowVisible, PostMessageW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, LWA_ALPHA, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, WM_CLOSE, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT};
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, PostMessageW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, LWA_ALPHA, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, WM_CLOSE, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 
 const PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
 
@@ -53,12 +53,12 @@ fn meaning(id: &str, name: &str) -> Option<bool> {
     }
 }
 /// The frames of the apps of the store, and whether each is on the screen. The page of night light lives in one.
-fn frames() -> Vec<(isize, bool)> {
+fn frames() -> Vec<(isize, bool, bool)> {
     unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
         let mut name = [0u16; 32];
         let n = GetClassNameW(h, &mut name) as usize;
         if String::from_utf16_lossy(&name[..n]) == "ApplicationFrameWindow" {
-            (*(l.0 as *mut Vec<(isize, bool)>)).push((h.0 as isize, IsWindowVisible(h).as_bool()));
+            let mut r = RECT::default();\n            let _ = GetWindowRect(h, &mut r);\n            (*(l.0 as *mut Vec<(isize, bool, bool)>)).push((h.0 as isize, IsWindowVisible(h).as_bool(), r.left < -30000));
         }
         BOOL(1)
     }
@@ -77,15 +77,15 @@ pub fn press(on: bool) -> bool {
             let ui: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
             let button = ui.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_ButtonControlTypeId.0))?;
             // A window that was on the screen before is the user's, and is left alone.
-            let before = frames();
+            let before: Vec<isize> = frames().into_iter().filter(|f| f.1 && !f.2).map(|f| f.0).collect();
             crate::util::run("ms-settings:nightlight", "", false);
             let mut ours: Vec<isize> = vec![];
             let started = std::time::Instant::now();
             let mut looked = std::time::Instant::now();
             while started.elapsed() < std::time::Duration::from_secs(8) {
                 std::thread::sleep(std::time::Duration::from_millis(2));
-                for (h, visible) in frames() {
-                    if visible && !before.contains(&(h, true)) && !ours.contains(&h) {
+                for (h, visible, away) in frames() {
+                    if visible && (away || !before.contains(&h)) && !ours.contains(&h) {
                         ours.push(h);
                     }
                 }
