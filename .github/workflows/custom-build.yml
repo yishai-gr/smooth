@@ -2,7 +2,7 @@ name: custom-build
 on:
   workflow_dispatch:
   push:
-    branches: [custom-night]
+    branches: [custom, custom-night]
 
 permissions:
   contents: read
