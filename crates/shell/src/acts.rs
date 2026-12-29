@@ -1114,9 +1114,14 @@ impl App {
 
     /// The colour under the pointer, and the click that takes it.
     pub fn picked(&mut self, p: Option<(smooth_core::color::Color, i32, i32, bool, Vec<u32>)>) {
-        self.shown.picker = None;
         self.dirty |= topic::VIEW;
-        let Some((c, x, y, taken, around)) = p else { return };
+        let Some((c, x, y, taken, around)) = p else {
+            self.shown.picker = None;
+            return;
+        };
+        if taken {
+            self.shown.picker = None;
+        }
         let hex = c.hex();
         if taken {
             self.copy(&hex);

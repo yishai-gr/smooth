@@ -529,6 +529,8 @@ pub struct Bar {
     pub meters: Meters,
     /// Memory, processor and network on one island, as the memory island, on a bar that lies.
     pub together: bool,
+    /// Only what is needed: no meters, no feeds.
+    pub calm: bool,
     pub disk: DiskShows,
     /// Which drive the disk island is about, by its letter. Empty is the first one, `all` all of them together.
     pub drive: String,
@@ -972,6 +974,8 @@ pub struct WeatherCfg {
     pub units: Units,
     /// How clean the air is, too.
     pub air: bool,
+    /// Candle lighting and the end of Shabbat, from the sun of the town.
+    pub shabbat: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1170,6 +1174,7 @@ impl Default for Bar {
             peek: false,
             meters: Meters::Full,
             together: false,
+            calm: false,
             disk: DiskShows::Free,
             drive: String::new(),
             adapter: String::new(),
@@ -1245,7 +1250,7 @@ impl Default for Home {
 }
 impl Default for WeatherCfg {
     fn default() -> Self {
-        Self { town: None, units: Units::Celsius, air: false }
+        Self { town: None, units: Units::Celsius, air: false, shabbat: false }
     }
 }
 impl Default for SearchCfg {

@@ -1209,9 +1209,10 @@ impl State {
     /// The islands of a screen, from left to right.
     pub fn islands_on(&self, monitor: isize) -> impl Iterator<Item = Island> + '_ {
         let key = self.key(monitor);
+        let calm = self.cfg.bar.calm;
         let together = self.cfg.bar.together && !self.cfg.bar.edge.upright();
         // Together, the memory island shows all three.
-        self.cfg.bar.islands().filter(move |i| self.cfg.bar.is_on(*i, key) && !(together && matches!(i, Island::Cpu | Island::Network)))
+        self.cfg.bar.islands().filter(move |i| self.cfg.bar.is_on(*i, key) && !(calm && (i.meter() || matches!(i, Island::Github | Island::ScreenTime | Island::Wallpaper))) && !(together && matches!(i, Island::Cpu | Island::Network)))
     }
     /// The app buttons of one screen.
     pub fn tasks_on(&self, monitor: isize) -> Vec<Task> {

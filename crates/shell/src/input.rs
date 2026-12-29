@@ -2322,6 +2322,11 @@ impl App {
             let side = if ux + reach * 2.0 > s.ctx.w { -reach } else { reach };
             rect(ux + side - 20.0, uy + 10.0, 40.0, 20.0)
         };
+        // A magnifier that follows every pixel jumps about: it stays where it is until the pointer has gone a good way.
+        let from = match &self.shown.picker {
+            Some(old) if wide && old.monitor == id && (old.from.cx() - from.cx()).abs() < 28.0 && (old.from.cy() - from.cy()).abs() < 28.0 => old.from,
+            _ => from,
+        };
         self.shown.picker = Some(Panel { what: What::Tip(text), monitor: id, from });
         self.dirty |= topic::VIEW;
     }

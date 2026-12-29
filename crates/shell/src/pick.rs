@@ -162,7 +162,7 @@ pub fn colour(link: &Link) {
             if state == TAKEN {
                 break;
             }
-            std::thread::sleep(std::time::Duration::from_millis(12));
+            std::thread::sleep(std::time::Duration::from_millis(30));
         }
         STATE.store(IDLE, SeqCst);
     });

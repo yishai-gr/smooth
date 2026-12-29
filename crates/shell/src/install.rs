@@ -320,6 +320,21 @@ pub fn claude_line() {
     let ai = smooth_core::config::Config::load(&crate::app::file("config.toml")).ai;
     let what = if ai.count == smooth_core::config::Count::Left { "left" } else { "used" };
     let mut out = v.pointer("/model/display_name").and_then(|m| m.as_str()).unwrap_or("Claude").to_string();
+    // Where, on which branch, how full the conversation is, and what it has cost.
+    let dir = v.pointer("/workspace/current_dir").or_else(|| v.get("cwd")).and_then(|d| d.as_str()).unwrap_or_default();
+    if let Some(name) = Path::new(dir).file_name().and_then(|n| n.to_str()) {
+        out += &format!(" · {name}");
+        let branch = Path::new(dir).ancestors().find_map(|d| std::fs::read_to_string(d.join(".git").join("HEAD")).ok());
+        if let Some(b) = branch.as_deref().and_then(|h| h.trim().strip_prefix("ref: refs/heads/")) {
+            out += &format!(" ({b})");
+        }
+    }
+    if let Some(p) = v.pointer("/context_window/used_percentage").and_then(|p| p.as_f64()) {
+        out += &format!(" · ctx {p:.0}%");
+    }
+    if let Some(c) = v.pointer("/cost/total_cost_usd").and_then(|c| c.as_f64()).filter(|c| *c > 0.0) {
+        out += &format!(" · ${c:.2}");
+    }
     for w in plan.iter().flat_map(|p| &p.windows) {
         out += &format!(" · {} {:.0}% {what}", if w.length < 86400 { "5h" } else { "7d" }, ai.shown(w.used / 100.0) * 100.0);
     }

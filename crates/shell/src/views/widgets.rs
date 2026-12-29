@@ -30,7 +30,7 @@ fn abreast(st: &State, ctx: Ctx) -> usize {
 pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
     let max = ctx.h - 90.0;
     match w {
-        What::Weather => (400.0, WEATHER + forecast(st, max) as f32 * FORECAST),
+        What::Weather => (400.0, WEATHER + shabbat_room(st) + forecast(st, max) as f32 * FORECAST),
         What::Windows(id) => {
             let n = st.windows_on(id, ctx.monitor).len().max(1);
             let most = abreast(st, ctx);
@@ -283,7 +283,20 @@ fn top(ui: &mut Ui, mut a: Rect, by: By) {
 const WEATHER: f32 = PAD * 2.0 + 64.0 + 8.0 + 46.0 + 10.0 + 92.0 + 10.0;
 const FORECAST: f32 = 27.0;
 fn forecast(st: &State, max: f32) -> usize {
-    st.weather.as_ref().map_or(0, |w| w.days.len()).min(((max - WEATHER) / FORECAST) as usize)
+    st.weather.as_ref().map_or(0, |w| w.days.len()).min(((max - WEATHER - shabbat_room(st)) / FORECAST) as usize)
+}
+/// Candle lighting before the sun sets on Friday, and Havdalah after it has set on Saturday, in minutes of the day.
+fn shabbat(st: &State) -> (Option<i64>, Option<i64>) {
+    let Some(w) = st.weather.as_ref().filter(|_| st.cfg.weather.shabbat) else { return (None, None) };
+    let set = |weekday: usize| w.days.iter().find(|d| d.date.weekday() == weekday && d.date >= w.at.0).and_then(|d| d.sun).map(|s| s.1);
+    (set(4).map(|s| s - 18), set(5).map(|s| s + 42))
+}
+fn shabbat_room(st: &State) -> f32 {
+    if shabbat(st) == (None, None) {
+        0.0
+    } else {
+        23.0
+    }
 }
 
 fn weather(ui: &mut Ui, mut a: Rect) {
@@ -309,6 +322,13 @@ fn weather(ui: &mut Ui, mut a: Rect) {
         let (word, col) = [(tr("good"), c.dim), (tr("moderate"), c.dim), (tr("poor"), c.warn), (tr("very poor"), c.warn)][air_level(v, fahrenheit)];
         facts.push((tr("Air"), format!("{v:.0} {word}"), col));
     }
+    let (candles, havdalah) = shabbat(st);
+    // A row of its own, so the others keep their places.
+    while facts.len() % 3 != 0 {
+        facts.push((String::new(), String::new(), c.dim));
+    }
+    facts.extend(candles.map(|m| (tr("Candle lighting"), st.clock(m), c.dim)));
+    facts.extend(havdalah.map(|m| (tr("Havdalah"), st.clock(m), c.dim)));
     // The longest of each column decides how wide it is.
     let wide = |ui: &Ui, n: usize| facts.iter().skip(n).step_by(3).map(|(l, v, _)| ui.p.measure(l, 12.0, 400) + 5.0 + ui.p.measure(v, 12.0, 600)).fold(0.0, f32::max).ceil() + 1.0;
     let cols = [0, 1, 2].map(|n| wide(ui, n));

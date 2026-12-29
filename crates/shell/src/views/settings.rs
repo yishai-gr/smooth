@@ -385,6 +385,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.right",
             "bar.meters",
             "bar.together",
+            "bar.calm",
             "bar.disk",
             "bar.drive",
             "bar.adapter",
@@ -482,7 +483,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
         ],
         Page::Keys => &["general.win_key", "general.alt_tab", "general.media_keys", "general.clips_key", "general.search_key", "switcher.same_app"],
         Page::Ai => &["ai.t3", "ai.claude", "ai.codex", "ai.ask_claude", "ai.ask_codex", "ai.orca", "ai.number", "ai.both", "ai.count", "ai.detail", "ai.grouped", "ai.warn"],
-        Page::Feeds => &["weather.units", "weather.air"],
+        Page::Feeds => &["weather.units", "weather.air", "weather.shabbat"],
         Page::Privacy => &["feeds.clipboard", "feeds.skip_secrets", "feeds.forget_days", "feeds.remember"],
         Page::About => &["general.updates"],
     }
@@ -819,6 +820,7 @@ fn islands(l: &mut List) {
             tr("Memory, processor and the like"),
             picks!(cfg.bar.meters, bar.meters; tr("Full") => Meters::Full, tr("Compact") => Meters::Compact, tr("Only the number") => Meters::Number),
         );
+        l.toggle(tr("Calm bar"), tr("Hides the meters and the feeds, and keeps what is needed"), cfg.bar.calm, |c| c.bar.calm ^= true);
         l.toggle(tr("Resources in one island"), tr("Memory, processor and network side by side"), cfg.bar.together, |c| c.bar.together ^= true);
     }
     l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
@@ -1316,6 +1318,7 @@ fn feeds(l: &mut List) {
     l.pick(tr("Units"), "", picks!(cfg.weather.units, weather.units; "°C" => Units::Celsius, "°F" => Units::Fahrenheit));
     if cfg.weather.town.is_some() {
         l.toggle(tr("Air quality"), tr("With °C by the European index, with °F by the American one"), cfg.weather.air, |c| c.weather.air ^= true);
+        l.toggle(tr("Shabbat times"), tr("Candle lighting and Havdalah in the weather, by the sun of the town"), cfg.weather.shabbat, |c| c.weather.shabbat ^= true);
     }
     l.section(tr("Calendars"));
     for (i, u) in cfg.feeds.calendars.iter().enumerate() {
