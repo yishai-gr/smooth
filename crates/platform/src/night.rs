@@ -73,7 +73,8 @@ fn frames() -> Vec<(isize, bool, bool)> {
 /// Newer versions of Windows keep the state of night light where the registry does not show it, and ignore what is
 /// written there. What is left is the button of its own page: it is pressed there, and the page is closed again, all of it
 /// while the window is see-through and out of the screen. Returns whether the button was found.
-pub fn press(on: bool) -> bool {
+#[allow(dead_code)]
+pub fn press_direct(on: bool) -> bool {
     let tried = || -> Result<bool> {
         unsafe {
             let ui: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
@@ -131,4 +132,57 @@ pub fn press(on: bool) -> bool {
         }
     };
     tried().unwrap_or(false)
+}
+
+/// What presses the button of night light is the very script that was tried by hand and worked: out of the shell, the page
+/// stays out of sight. It exits with 0 once the button was found.
+const SCRIPT: &str = r##"param([string]$want)
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+Add-Type -TypeDefinition @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public class W4 {
+ public delegate bool P(IntPtr h, IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumWindows(P p, IntPtr l);
+ [DllImport("user32.dll")] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+ [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+ [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+ [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint k, byte a, uint f);
+ [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x,int y,int cx,int cy,uint f);
+ [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+ [StructLayout(LayoutKind.Sequential)] public struct RECT { public int l,t,r,b; }
+ public static List<long[]> Frames(){ var o=new List<long[]>(); EnumWindows((h,l)=>{ var s=new StringBuilder(64); GetClassName(h,s,64); if(s.ToString()=="ApplicationFrameWindow"){ RECT r; GetWindowRect(h,out r); o.Add(new long[]{h.ToInt64(), IsWindowVisible(h)?1:0, r.l<-30000?1:0}); } return true;}, IntPtr.Zero); return o; }
+ public static void Hide(long hh){ var h=new IntPtr(hh); int st=GetWindowLong(h,-20); SetWindowLong(h,-20,st|0x80000|0x80|0x20); SetLayeredWindowAttributes(h,0,0,2); SetWindowPos(h,IntPtr.Zero,-32000,-32000,0,0,0x1|0x4|0x10); }
+}
+'@
+foreach($f in [W4]::Frames()){ if($f[2] -eq 1){ [void][W4]::PostMessage([IntPtr]$f[0],0x10,[IntPtr]::Zero,[IntPtr]::Zero) } }
+Start-Sleep -Milliseconds 400
+$before=[W4]::Frames(); Start-Process ms-settings:nightlight
+$sw=[Diagnostics.Stopwatch]::StartNew(); $ours=@(); $done=$false; $found=$false; $last=0
+while($sw.ElapsedMilliseconds -lt 8000 -and -not $done){
+ foreach($f in [W4]::Frames()){ if($f[1] -eq 1 -and ($f[2] -eq 1 -or -not ($before|?{$_[0] -eq $f[0] -and $_[1] -eq 1})) -and ($ours -notcontains $f[0])){ $ours+=$f[0] } }
+ foreach($h in $ours){ [W4]::Hide($h) }
+ if($ours.Count -gt 0 -and ($sw.ElapsedMilliseconds-$last) -gt 80){ $last=$sw.ElapsedMilliseconds
+  foreach($h in $ours){ try{ $el=[System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$h); $c=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button); foreach($b in $el.FindAll([System.Windows.Automation.TreeScope]::Descendants,$c)){ $id=$b.Current.AutomationId; if($id -like '*ManualToggle*'){ $found=$true; if($id -like "*ManualToggle$want*"){ $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 400 }; foreach($x in $ours){ [void][W4]::PostMessage([IntPtr]$x,0x10,[IntPtr]::Zero,[IntPtr]::Zero) }; $done=$true; break } } }catch{} } }
+ Start-Sleep -Milliseconds 2 }
+foreach($x in $ours){ [void][W4]::PostMessage([IntPtr]$x,0x10,[IntPtr]::Zero,[IntPtr]::Zero) }
+if($found){ exit 0 } else { exit 1 }
+"##;
+
+/// Presses the button of night light on its own page, with nothing to be seen. Returns whether the button was found.
+pub fn press(on: bool) -> bool {
+    use std::os::windows::process::CommandExt;
+    let path = std::env::temp_dir().join("smooth-night.ps1");
+    if std::fs::write(&path, SCRIPT).is_err() {
+        return false;
+    }
+    std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File"])
+        .arg(&path)
+        .arg(if on { "On" } else { "Off" })
+        .creation_flags(0x0800_0000)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }
