@@ -123,6 +123,8 @@ pub enum Click {
     Open(String),
     /// The program that sent it gets these words back, and only that one knows what they mean.
     Tell(String),
+    /// It says nothing about clicks, but has this name, by which its program may know it.
+    Named(String),
 }
 /// What a click on it does, if it says so.
 pub fn click(xml: &str) -> Option<Click> {
@@ -133,6 +135,18 @@ pub fn click(xml: &str) -> Option<Click> {
         "" | "foreground" | "background" => Some(Click::Tell(words)),
         _ => None,
     }
+}
+/// What a click on one with this name does. Programs made with Electron rarely write anything about clicks into a
+/// notification: they remember which one leads where.
+pub fn click_named(xml: &str, tag: &str) -> Option<Click> {
+    // Mostly the first tag says nothing at all.
+    let elsewhere = head(xml).is_some_and(|t| attr(t, "activationType").is_some());
+    click(xml).or_else(|| (xml.contains("<toast") && !elsewhere && tag_words(tag).is_some()).then(|| Click::Named(tag.into())))
+}
+/// How a program made with Electron is told that the notification of this name was clicked. It takes the words apart at
+/// these signs, so a name with one of them would not arrive whole.
+pub fn tag_words(tag: &str) -> Option<String> {
+    (!tag.is_empty() && !tag.contains(['&', '='])).then(|| format!("type=click&tag={tag}"))
 }
 /// The class that an app of a package names for such words, in the manifest of the package.
 pub fn listener(manifest: &str, app: &str) -> Option<String> {
@@ -382,6 +396,17 @@ mod tests {
         let tell = |l: &str| Some(Click::Tell(l.to_string()));
         assert_eq!(click(r#"<toast launch="ms-settings:printers"/>"#), tell("ms-settings:printers"));
         assert_eq!(click(r#"<toast activationType="Foreground" launch="action=open&amp;chat=7"/>"#), tell("action=open&chat=7"));
+    }
+    #[test]
+    fn a_name_will_do_when_nothing_is_said_about_clicks() {
+        let named = |xml, tag| click_named(xml, tag);
+        assert_eq!(named("<toast><visual/></toast>", "7c1e-4b"), Some(Click::Named("7c1e-4b".into())));
+        assert_eq!(named(r#"<toast launch=""/>"#, "a"), Some(Click::Named("a".into())));
+        assert_eq!(named(r#"<toast launch="chat=7"/>"#, "a"), Some(Click::Tell("chat=7".into())));
+        for (xml, tag) in [("<toast/>", ""), ("<toast/>", "a&type=reply"), ("<toast/>", "a=b"), ("", "a"), (r#"<toast activationType="protocol" launch="calc.exe"/>"#, "a")] {
+            assert_eq!(named(xml, tag), None, "{xml} {tag}");
+        }
+        assert_eq!(tag_words("n#https://a.b#07").as_deref(), Some("type=click&tag=n#https://a.b#07"));
     }
     #[test]
     fn finds_who_hears_a_click() {

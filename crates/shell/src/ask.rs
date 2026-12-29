@@ -231,6 +231,8 @@ fn below(dir: PathBuf, deep: u32, found: &mut Vec<PathBuf>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// PowerShell alone can take half a minute to start on a busy machine.
+    const LONG: Duration = Duration::from_secs(180);
 
     #[test]
     fn asks_only_when_it_is_worth_it() {
@@ -273,7 +275,7 @@ mod tests {
             for now in [10_000, 20_000, 30_000] {
                 if m.due(now, None, Audience::Panel) {
                     m.at = Some(now);
-                    m.heard(claude(&exe, &dir, PATIENCE));
+                    m.heard(claude(&exe, &dir, LONG));
                 }
             }
             let asked = std::fs::read_to_string(dir.join("asked.txt")).unwrap();
@@ -296,7 +298,7 @@ Set-Content "$PSScriptRoot\b.txt" $b
 Start-Sleep 300"#;
         let (exe, dir) = fake("codex", "powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0fake.ps1\"");
         std::fs::write(dir.join("fake.ps1"), script).unwrap();
-        let Ok(Report::Limits(p)) = codex(&exe, &dir, PATIENCE) else { panic!("no limits") };
+        let Ok(Report::Limits(p)) = codex(&exe, &dir, LONG) else { panic!("no limits") };
         assert_eq!((p.id.as_str(), p.windows[0].used), ("codex", 19.0));
         let said = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
         assert!(said("a.txt").contains(r#""method":"initialize""#));
@@ -304,7 +306,7 @@ Start-Sleep 300"#;
         let _ = std::fs::remove_dir_all(dir);
         // One that is not signed in, and one that hangs.
         let (exe, dir) = fake("codex-no", "set /p a=\r\necho {\"id\":1,\"error\":{\"message\":\"no\"}}");
-        assert_eq!(codex(&exe, &dir, PATIENCE), Ok(Report::Nothing));
+        assert_eq!(codex(&exe, &dir, LONG), Ok(Report::Nothing));
         let _ = std::fs::remove_dir_all(dir);
         let (exe, dir) = fake("codex-hangs", "ping -n 300 127.0.0.1 >nul");
         assert_eq!(codex(&exe, &dir, Duration::from_secs(2)), Err(Outcome::Silent));
