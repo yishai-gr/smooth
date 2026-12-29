@@ -953,3 +953,6 @@ km/h = קמ״ש
 10 s = 10 שנ׳
 20 s = 20 שנ׳
 Auto = אוטומטי
+Resources in one island = משאבים באי אחד
+Memory, processor and network side by side = זיכרון, מעבד ורשת זה לצד זה
+Phone = טלפון

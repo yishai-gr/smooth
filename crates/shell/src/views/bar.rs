@@ -198,6 +198,10 @@ pub fn offered(st: &State) -> Option<u64> {
 fn detail(st: &State, i: Island, monitor: isize) -> String {
     let s = &st.stats;
     match i {
+        Island::Memory if s.mem_total > 0 && st.cfg.bar.together && !st.cfg.bar.edge.upright() => {
+            let all = [percent(part(s.mem_used, s.mem_total)) + comma() + &bytes(s.mem_used), percent(s.cpu), format!("↓ {} ↑ {}", speed(&st.cfg.bar, s.down), speed(&st.cfg.bar, s.up))];
+            all.join(" · ")
+        }
         Island::Memory if s.mem_total > 0 => percent(part(s.mem_used, s.mem_total)) + comma() + &bytes(s.mem_used),
         Island::Cpu => percent(s.cpu),
         Island::Gpu => match gpu(st) {
@@ -757,6 +761,23 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     };
     f.gap(before);
     match i {
+        // Memory, processor and network side by side, in the room of one island.
+        Island::Memory if st.cfg.bar.together && !f.down => {
+            let form = if form == Meters::Full { Meters::Compact } else { form };
+            filled(f, form, g::MEMORY, st.stats.mem_used, st.stats.mem_total);
+            f.gap(14.0);
+            busy(f, form, g::CPU, Some(st.stats.cpu), &st.cpu);
+            f.gap(14.0);
+            let lines = [('↑', st.stats.up, -14.5), ('↓', st.stats.down, 0.5)].map(|(way, v, y)| (way.to_string(), speed(&st.cfg.bar, v), y));
+            let w = lines.iter().map(|l| f.wide(&l.1, 11.5, 400)).fold(f.wide(&wide_speed(&st.cfg.bar), 11.5, 400), f32::max).ceil() + 1.0;
+            f.add(13.0 + w, |ui, r| {
+                for (way, v, y) in &lines {
+                    let l = rect(r.x, r.cy() + y, r.w, 14.0);
+                    ui.text(way, l, 11.5, 600, c.accent);
+                    ui.text(v, rect(l.x + 13.0, l.y, w, l.h), 11.5, 400, c.text);
+                }
+            });
+        }
         Island::Memory => filled(f, form, g::MEMORY, st.stats.mem_used, st.stats.mem_total),
         Island::Cpu => busy(f, form, g::CPU, Some(st.stats.cpu), &st.cpu),
         Island::Gpu => match gpu(st) {

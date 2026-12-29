@@ -384,6 +384,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.left",
             "bar.right",
             "bar.meters",
+            "bar.together",
             "bar.disk",
             "bar.drive",
             "bar.adapter",
@@ -818,6 +819,7 @@ fn islands(l: &mut List) {
             tr("Memory, processor and the like"),
             picks!(cfg.bar.meters, bar.meters; tr("Full") => Meters::Full, tr("Compact") => Meters::Compact, tr("Only the number") => Meters::Number),
         );
+        l.toggle(tr("Resources in one island"), tr("Memory, processor and network side by side"), cfg.bar.together, |c| c.bar.together ^= true);
     }
     l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
     l.toggle(tr("An arrow for the other tray icons"), tr("Opens them next to the bar instead of in quick settings"), cfg.bar.tray_arrow, |c| {

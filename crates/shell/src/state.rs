@@ -676,7 +676,7 @@ pub struct State {
     /// Whether night light is on, if we can tell.
     pub night: Option<bool>,
     /// Whether battery saver is set to stay on while on battery, if we have asked.
-    pub saver: Option<bool>,
+    pub saver_kept: Option<bool>,
     pub plans: Vec<os::power::Plan>,
     pub in_use: os::privacy::InUse,
     /// The drives that can be pulled out, and the numbers of those that somebody wants to.
@@ -896,7 +896,7 @@ impl State {
             mode: None,
             all_dark: false,
             night: None,
-            saver: None,
+            saver_kept: None,
             plans: vec![],
             drives: vec![],
             ejecting: vec![],
@@ -1209,7 +1209,9 @@ impl State {
     /// The islands of a screen, from left to right.
     pub fn islands_on(&self, monitor: isize) -> impl Iterator<Item = Island> + '_ {
         let key = self.key(monitor);
-        self.cfg.bar.islands().filter(move |i| self.cfg.bar.is_on(*i, key))
+        let together = self.cfg.bar.together && !self.cfg.bar.edge.upright();
+        // Together, the memory island shows all three.
+        self.cfg.bar.islands().filter(move |i| self.cfg.bar.is_on(*i, key) && !(together && matches!(i, Island::Cpu | Island::Network)))
     }
     /// The app buttons of one screen.
     pub fn tasks_on(&self, monitor: isize) -> Vec<Task> {

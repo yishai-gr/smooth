@@ -544,7 +544,7 @@ impl App {
                 self.dirty |= topic::POWER;
             }
             Act::Saver(on) => {
-                self.st.saver = Some(on);
+                self.st.saver_kept = Some(on);
                 util::thread("battery saver", move || smooth_platform::power::set_saver(on));
                 self.dirty |= topic::POWER;
             }

@@ -280,6 +280,8 @@ pub enum Tile {
     Cast,
     Project,
     Accessibility,
+    /// Opens the app that links the phone to Windows.
+    Phone,
 }
 
 impl Tile {
@@ -303,6 +305,7 @@ impl Tile {
         Tile::Cast,
         Tile::Project,
         Tile::Accessibility,
+        Tile::Phone,
     ];
     /// The wide ones come first, and also say how things stand.
     pub fn wide(self) -> bool {
@@ -524,6 +527,8 @@ pub struct Bar {
     /// Show a window whole while pointing at its preview.
     pub peek: bool,
     pub meters: Meters,
+    /// Memory, processor and network on one island, as the memory island, on a bar that lies.
+    pub together: bool,
     pub disk: DiskShows,
     /// Which drive the disk island is about, by its letter. Empty is the first one, `all` all of them together.
     pub drive: String,
@@ -1164,6 +1169,7 @@ impl Default for Bar {
             previews: Previews::Always,
             peek: false,
             meters: Meters::Full,
+            together: false,
             disk: DiskShows::Free,
             drive: String::new(),
             adapter: String::new(),

@@ -290,8 +290,8 @@ pub fn draw(ui: &mut Ui, w: &What) {
                 }
                 // The one that is taken, in a frame that shows on light and on dark.
                 let mid = (CELLS / 2) as f32 * CELL;
-                ui.p.stroke(smooth_core::rect(x0 + mid - 1.5, y0 + mid - 1.5, CELL + 3.0, CELL + 3.0), 1.0, 1.5, smooth_core::color::BLACK);
-                ui.p.stroke(smooth_core::rect(x0 + mid - 0.5, y0 + mid - 0.5, CELL + 1.0, CELL + 1.0), 1.0, 1.5, smooth_core::color::WHITE);
+                ui.p.stroke(smooth_core::rect(x0 + mid - 1.5, y0 + mid - 1.5, CELL + 3.0, CELL + 3.0), 1.0, 1.5, smooth_core::color::rgb(0x000000));
+                ui.p.stroke(smooth_core::rect(x0 + mid - 0.5, y0 + mid - 0.5, CELL + 1.0, CELL + 1.0), 1.0, 1.5, smooth_core::color::rgb(0xffffff));
                 a = smooth_core::rect(a.x, y0 + side + 6.0, a.w, 24.0);
             }
             if let Some(c) = swatch(label) {

@@ -2812,7 +2812,7 @@ impl App {
                     Quick::Main => {
                         self.look_for_drives();
                         self.st.all_dark = util::all_dark();
-                        self.st.saver = Some(os::power::saver_armed());
+                        self.st.saver_kept = Some(os::power::saver_armed());
                         // Until it is written down, our own change is the newer one.
                         if !self.waiting(Tick::Night) {
                             self.st.night = os::night::get();

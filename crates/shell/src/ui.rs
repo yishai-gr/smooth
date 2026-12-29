@@ -99,6 +99,7 @@ pub mod g {
     pub const CAST: char = '\u{EC15}';
     pub const PICKER: char = '\u{EF3C}';
     pub const ACCESS: char = '\u{E776}';
+    pub const PHONE: char = '\u{E717}';
     pub const EDIT: char = '\u{E70F}';
     pub const QR: char = '\u{ED14}';
     pub const KEY: char = '\u{E8D7}';

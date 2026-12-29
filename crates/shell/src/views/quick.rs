@@ -159,6 +159,7 @@ pub fn tile(t: Tile) -> (char, &'static str) {
         Tile::Cast => (g::CAST, tr("Cast")),
         Tile::Project => (g::SCREEN, tr("Project")),
         Tile::Accessibility => (g::ACCESS, tr("Accessibility")),
+        Tile::Phone => (g::PHONE, tr("Phone")),
     }
 }
 /// Where a right click leads: to the page Windows has for it, or else to the list of tiles.
@@ -176,10 +177,13 @@ fn page(t: Tile) -> Act {
         Tile::BatterySaver => "ms-settings:batterysaver",
         Tile::Project => "ms-settings:display",
         Tile::Accessibility => "ms-settings:easeofaccess",
+        Tile::Phone => PHONE_LINK,
         _ => return Act::Open(What::Settings(Page::Quick)),
     };
     Act::Url(page.into())
 }
+/// The app of Windows that links a phone, which has no address of its own.
+const PHONE_LINK: &str = r"shell:AppsFolder\Microsoft.YourPhone_8wekyb3d8bbwe!App";
 /// Whether this computer has any use for it.
 pub fn useful(st: &State, t: Tile) -> bool {
     t != Tile::BatterySaver || st.battery.is_some()
@@ -422,7 +426,7 @@ fn small_tile(ui: &mut Ui, r: Rect, t: Tile) {
         Tile::Hotspot => (st.net.hotspot, st.net.hotspot.map_or(page(t), |on| Act::Hotspot(!on))),
         // Windows lets nobody switch it, so its level is set instead.
         Tile::BatterySaver => {
-            let on = st.battery.is_some_and(|b| b.saver) || st.saver == Some(true);
+            let on = st.battery.is_some_and(|b| b.saver) || st.saver_kept == Some(true);
             (st.battery.map(|_| on), Act::Saver(!on))
         }
         Tile::Microphones => {
@@ -433,6 +437,7 @@ fn small_tile(ui: &mut Ui, r: Rect, t: Tile) {
         Tile::Cast => (None, Act::Url("ms-settings-connectabledevices:devicediscovery".into())),
         Tile::Project => (None, Act::Url(smooth_platform::util::system("DisplaySwitch.exe"))),
         Tile::Accessibility => (None, page(t)),
+        Tile::Phone => (None, Act::Url(PHONE_LINK.into())),
         _ => return,
     };
     small(ui, r, t, glyph, name, on, act);
